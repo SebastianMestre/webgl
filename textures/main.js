@@ -22,11 +22,52 @@ const fShader = `#version 300 es
 precision highp float;
 in vec3 v_position;
 out vec4 fragColor;
+uniform sampler2D img;
+uniform int use_gamma;
+
+const float gamma_value = 2.2;
+
+vec4 gamma(vec4 x) {
+	if (use_gamma == 1) return pow(x, vec4(1.0 / gamma_value));
+	else return x;
+}
+vec4 degamma(vec4 x) {
+	if (use_gamma == 1) return pow(x, vec4(gamma_value));
+	else return x;
+}
+
 void main() {
+	vec2 px = vec2(1.0 / 50.0, 0.0);
 	vec2 uv = (v_position.xy + 1.0) * 0.5;
-	fragColor = vec4(uv, 0.0, 1.0);
+
+	vec4 s = vec4(0.0);
+	float w = 0.0;
+
+	for (int i = -1; i <= 1; ++i) {
+		for (int j = -1; j <= 1; ++j) {
+			vec2 tc = uv + px.xx * vec2(i, j);
+
+			float k = (2.0 - abs(float(i))) * (2.0 - abs(float(j)));
+			w += k;
+			s += k * degamma(texture(img, tc));
+		}
+	}
+
+	if (uv.x <= px.x && uv.y <= px.x) {
+		if (use_gamma == 1) {
+			fragColor = vec4(0,1,0,1);
+		} else {
+			fragColor = vec4(1,0,0,1);
+		}
+	} else {
+		fragColor = gamma(s / w);
+		// fragColor = texture(img, uv);
+		// fragColor = vec4(uv, 0.0, 1.0);
+	}
 }
 `;
+
+let useGamma = false;
 
 function render(image) {
 
@@ -34,8 +75,23 @@ function render(image) {
 
 	setupTexture(image);
 
+	actuallyRender(program, vao, useGamma);
+	window.setInterval(() => {
+		useGamma = !useGamma;
+		actuallyRender(program, vao, useGamma);
+	}, 1000);
+}
+
+function actuallyRender(program, vao, useGamma) {
 	gl.useProgram(program);
 	gl.bindVertexArray(vao);
+
+	const imgUnifLoc = gl.getUniformLocation(program, "img");
+	gl.uniform1i(imgUnifLoc, 0);
+
+	const useGammaUnifLoc = gl.getUniformLocation(program, "use_gamma");
+	gl.uniform1i(useGammaUnifLoc, useGamma);
+
 	gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
 
