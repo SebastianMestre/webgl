@@ -73,20 +73,22 @@ function render(image) {
 
 	const { program, vao } = setupFullscreenQuad();
 
-	setupTexture(image);
+	const texture = setupTexture(image);
 
-	actuallyRender(program, vao, useGamma);
+	actuallyRender(program, vao, texture, useGamma);
 	window.setInterval(() => {
 		useGamma = !useGamma;
-		actuallyRender(program, vao, useGamma);
+		actuallyRender(program, vao, texture, useGamma);
 	}, 1000);
 }
 
-function actuallyRender(program, vao, useGamma) {
+function actuallyRender(program, vao, texture, useGamma) {
+
 	gl.useProgram(program);
 	gl.bindVertexArray(vao);
 
 	const imgUnifLoc = gl.getUniformLocation(program, "img");
+	bindTexture(texture, 0);
 	gl.uniform1i(imgUnifLoc, 0);
 
 	const useGammaUnifLoc = gl.getUniformLocation(program, "use_gamma");
@@ -125,16 +127,3 @@ function setupFullscreenQuad() {
 	return { program: program.program, vao };
 }
 
-function setupTexture(image) {
-
-	// create texture, bing to texture unit 0, upload image data
-	const tex = gl.createTexture();
-	gl.activeTexture(gl.TEXTURE0 + 0);
-	gl.bindTexture(gl.TEXTURE_2D, tex);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-
-}
