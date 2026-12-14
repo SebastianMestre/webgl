@@ -28,10 +28,12 @@ uniform int use_gamma;
 const float gamma_value = 2.2;
 
 vec4 gamma(vec4 x) {
+	return pow(x, vec4(1.0 / gamma_value));
 	if (use_gamma == 1) return pow(x, vec4(1.0 / gamma_value));
 	else return x;
 }
 vec4 degamma(vec4 x) {
+	return x;
 	if (use_gamma == 1) return pow(x, vec4(gamma_value));
 	else return x;
 }
