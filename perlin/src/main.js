@@ -55,8 +55,9 @@ uniform int flags;
 const int mode_nearest = 0;
 const int mode_linear = 1;
 const int mode_hermite = 2;
+const int mode_quintic = 3;
 
-const int CELLS = 10;
+const int CELLS = 5;
 
 
 
@@ -87,11 +88,9 @@ float noise(vec2 c, vec2 p) {
 }  
 
 
-vec3 colorize(float x) {
-	float ax = abs(x);
-	float i = ax / (1.0 + ax);
-	vec3 base = x < 0.0 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-	return base * i;
+
+vec2 quintic(vec2 x) {
+	return x*x*x*(x*(x*6.0-15.0)+10.0);
 }
 
 
@@ -104,7 +103,8 @@ float result(vec2 p) {
 	float r3 = noise(c + vec2(0.0, 1.0), p);
 	float r4 = noise(c + vec2(1.0, 1.0), p);
 
-	vec2 u = INTERPOLATION_MODE == mode_hermite ? smoothstep(0.0, 1.0, t) :
+	vec2 u = INTERPOLATION_MODE == mode_quintic ? quintic(t) :
+	 INTERPOLATION_MODE == mode_hermite ? smoothstep(0.0, 1.0, t) :
 	 INTERPOLATION_MODE == mode_linear ? t :
 	 vec2(step(0.5, t.x), step(0.5, t.y));
 
@@ -134,6 +134,16 @@ float fbm(vec2 p) {
 	return n;	
 }
 
+
+vec3 colorize(float x) {
+	float ax = abs(x);
+	float i = ax / (1.0 + ax);
+	vec3 orange = vec3(1.0, 0.7, 0.3);
+	vec3 blue = vec3(0.3, 0.7, 1.0);
+	vec3 base = x < 0.0 ? blue : orange;
+	return base * i;
+}
+
 void main() {
 
 	float cells = float(CELLS);
@@ -144,7 +154,8 @@ void main() {
 
 	// float n = result(p);
 	float n = fbm(p);
-	fragColor = vec4(colorize(n), 1.0);
+	vec3 c = colorize(n);
+	fragColor = vec4(sqrt(c), 1.0);
 
 
 
