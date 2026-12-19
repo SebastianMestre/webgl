@@ -1,0 +1,15 @@
+<html>
+<canvas id=canvas width=800 height=800></canvas>
+<hr>
+<input type=checkbox id=useGradientNoise>
+<label for=useGradientNoise>Use Gradient Noise</label>
+<select id=interpolationMode>
+    <option value=0>Nearest</option>
+    <option value=1>Linear</option>
+    <option value=2>Hermite</option>
+</select>
+<label for=interpolationMode>Interpolation Mode</label>
+<input type=number id=octaves min=1 max=8 step=1 value=1>
+<label for=octaves>Octaves</label>
+<script src=glUtil.js></script>
+<script src=main.js></script>
