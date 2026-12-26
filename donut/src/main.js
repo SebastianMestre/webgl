@@ -106,9 +106,9 @@ function setup() {
 	}
 
 	{
-		const mesh = makeDonut(128, 64);
+		const mesh = makeDonut(16, 8);
 		mesh.upload(gl);
-		const {vertex: vbo, index: ebo} = mesh.buffers();
+		const {vertex: vbo, normal: nbo, index: ebo} = mesh.buffers();
 		app.mesh = mesh;
 
 		const vao = gl.createVertexArray();
@@ -118,6 +118,11 @@ function setup() {
 		gl.enableVertexAttribArray(positionAttrLoc);
 		gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
 		gl.vertexAttribPointer(positionAttrLoc, 3, gl.FLOAT, false, 0, 0);
+
+		const normalAttrLoc = 1;
+		gl.enableVertexAttribArray(normalAttrLoc);
+		gl.bindBuffer(gl.ARRAY_BUFFER, nbo);
+		gl.vertexAttribPointer(normalAttrLoc, 3, gl.FLOAT, false, 0, 0);
 
 		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
 
