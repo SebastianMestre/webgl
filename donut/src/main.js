@@ -15,12 +15,15 @@ window.addEventListener("load", function() {
 
 // by convention
 // attribute 0 = position
+// attribute 1 = normal
 
 const vShader = `#version 300 es
 
-layout(location = 0) in vec3 a_position;
+layout(location = 0) in vec3 a_position; // (object space)
+layout(location = 1) in vec3 a_normal; // (object space)
 
-out vec3 v_position; // (object space)
+out vec3 v_position; // (world space)
+out vec3 v_normal; // (world space)
 
 uniform mat4 object2World;
 
@@ -61,36 +64,99 @@ void main() {
 	vec4 cameraPos = world2Camera * worldPos;
 	vec4 clipPos = camera2clip * cameraPos;
 
+	vec4 objectNormal = vec4(a_normal, 0);
+	vec4 worldNormal = normalize(object2World * objectNormal);
 
 	gl_Position = clipPos;
+
 	v_position = worldPos.xyz;
+	v_normal = worldNormal.xyz;
 }
 `;
 
 const fShader = `#version 300 es
 precision highp float;
-in vec3 v_position;
+
+in vec3 v_position; // (world space)
+in vec3 v_normal; // (world space)
+
 out vec4 fragColor;
+
+uniform mat4 object2World;
+
+vec3 gamma_decompress(vec3 c) {
+	return pow(c, vec3(2.2));
+}
+
+vec3 gamma_compress(vec3 c) {
+	return pow(c, vec3(1.0 / 2.2));
+}
+
+vec3 hable(vec3 x) {
+    float A = 0.15;
+    float B = 0.50;
+    float C = 0.10;
+    float D = 0.20;
+    float E = 0.02;
+    float F = 0.30;
+    return ((x*(A*x+C*B)+D*E)/(x*(A*x+B)+D*F))-E/F;
+}
+
+vec3 reinhard(vec3 x) {
+	return x / (x + vec3(1));
+}
+
+vec3 tonemap(vec3 c) {
+	mat3 color_leak = mat3(
+		1, 0.001, 0.001,
+		0.001, 1, 0.001,
+		0.001, 0.001, 1);
+	c = color_leak * c;
+	return hable(c);
+}
 
 vec3 red = vec3(0.8, 0.2, 0.3);
 vec3 green = vec3(0.2, 0.7, 0.3);
 
-uniform mat4 object2World;
-
-void main() {
+vec3 get_albedo() {
 	vec4 worldPos = vec4(v_position, 1);
 	vec4 objectPos = inverse(object2World) * worldPos;
-
-	float twopi = 2.0 * 3.1415926;
-
+	const float twopi = 2.0 * 3.1415926;
 	float angle = atan(objectPos.y, objectPos.x);
-
 	float turn  = angle / twopi + 0.5 + 0.041;
+	float mask = step(0.3, mod(turn * 7.0, 1.0));
+
+	vec3 albedo = mix(red, green, mask);
+	return gamma_decompress(albedo);
+}
+
+void main() {
+	const float pi = 3.1415926;
+
+	vec3 cameraWorldPos = vec3(-2, 3, 5);
+
+	vec3 viewDir = normalize(cameraWorldPos - v_position);
+	vec3 normalDir = v_normal;
+	vec3 lightDir = normalize(vec3(-2, 1, 4));
+
+	vec3 in_radiance = vec3(13.0);
+
+	vec3 albedo = get_albedo();
+	float diffuse_brdf = max(0.0, dot(lightDir, normalDir)) * (1.0 / pi);
+	vec3 diffuse_radiance = in_radiance * albedo * diffuse_brdf;
+
+	float blinn_exp = 20.0;
+	vec3 halfDir = normalize(viewDir + lightDir);
+	float glossy_brdf = (blinn_exp + 1.0) * (0.5 / pi)  * pow(dot(normalDir, halfDir), blinn_exp);
+	vec3 glossy_radiance = in_radiance * glossy_brdf;
+
+	float fresnel = mix(pow(1.0 - dot(viewDir, normalDir), 5.0), 1.0, 0.04);
 
 
-	float mask = step(0.5, mod(turn * 7.0, 1.0));
-	
-	vec3 color = mix(red, green, mask);
+	vec3 color = mix(diffuse_radiance, glossy_radiance, fresnel);
+
+	color = tonemap(color);
+	color = gamma_compress(color);
 	fragColor = vec4(color, 1);
 }
 `;
@@ -106,7 +172,7 @@ function setup() {
 	}
 
 	{
-		const mesh = makeDonut(16, 8);
+		const mesh = makeDonut(128, 64);
 		mesh.upload(gl);
 		const {vertex: vbo, normal: nbo, index: ebo} = mesh.buffers();
 		app.mesh = mesh;
