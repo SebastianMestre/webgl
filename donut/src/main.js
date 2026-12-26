@@ -22,10 +22,11 @@ layout(location = 0) in vec3 a_position;
 
 out vec3 v_position; // (object space)
 
+uniform mat4 object2World;
 
 void main() {
 
-	float fov = 40.0 * (3.1415926 / 180.0);
+	float fov = 60.0 * (3.1415926 / 180.0);
 	float aspect = 800.0 / 600.0;
 	float near = 0.1;
 	float far =  10.0;
@@ -34,7 +35,7 @@ void main() {
 
 	vec3 donutWorldPos = vec3(4, 3, 2);
 
-	vec3 cameraWorldPos = vec3(-2, 3, 4);
+	vec3 cameraWorldPos = vec3(-2, 3, 5);
 
 	vec3 cameraFwd = normalize(donutWorldPos - cameraWorldPos);
 	vec3 cameraRight = normalize(cross(cameraFwd, worldUp));
@@ -54,9 +55,10 @@ void main() {
 		0, 0, -near - near * (far + near) / (far - near), 0
 	);
 
-	vec3 objectPos = a_position;
-	vec3 worldPos = objectPos + donutWorldPos; // just translation for simplicity, later we will generalize
-	vec4 cameraPos = world2Camera * vec4(worldPos, 1);
+
+	vec4 objectPos = vec4(a_position, 1);
+	vec4 worldPos = object2World * objectPos;
+	vec4 cameraPos = world2Camera * worldPos;
 	vec4 clipPos = camera2clip * cameraPos;
 
 
@@ -73,13 +75,18 @@ out vec4 fragColor;
 vec3 red = vec3(0.8, 0.2, 0.3);
 vec3 green = vec3(0.2, 0.7, 0.3);
 
+uniform mat4 object2World;
+
 void main() {
-	vec3 donutcenter = vec3(4,3,2);
-	vec3 fromcenter = v_position - donutcenter;
+	vec4 worldPos = vec4(v_position, 1);
+	vec4 objectPos = inverse(object2World) * worldPos;
 
 	float twopi = 2.0 * 3.1415926;
-	float angle = atan(fromcenter.y, fromcenter.x);
+
+	float angle = atan(objectPos.y, objectPos.x);
+
 	float turn  = angle / twopi + 0.5 + 0.041;
+
 
 	float mask = step(0.5, mod(turn * 7.0, 1.0));
 	
@@ -121,6 +128,20 @@ function setup() {
 	return app;
 }
 
+function makeTransform(
+	zAngle,
+	scaleFactor,
+	translate) {
+
+	return [
+		scaleFactor * Math.cos(zAngle), scaleFactor * Math.sin(zAngle), 0, 0,
+		scaleFactor * -Math.sin(zAngle), scaleFactor * Math.cos(zAngle), 0, 0,
+		0, 0, scaleFactor, 0,
+		translate[0], translate[1], translate[2], 1,
+	]
+
+}
+
 function render(app) {
 
 
@@ -135,6 +156,25 @@ function render(app) {
 
 	gl.useProgram(program);
 	gl.bindVertexArray(vao);
-	gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_INT, 0);
+
+	const o2wUnifLoc = gl.getUniformLocation(program, "object2World");
+
+	const phi = (1.0 + Math.sqrt(5)) / 2;
+	const twopi = Math.PI * 2;
+	const increment = twopi / phi;
+
+	const steps = 20;
+
+	for (let i = 0; i < steps; ++i) {
+
+		const p = Math.exp(-i / (steps - 1) * 3);
+
+		const t = [4, 3, 2 + (1-p) * 2.3];
+		const s = p;
+		const angle = i * increment;
+
+		gl.uniformMatrix4fv(o2wUnifLoc, false, makeTransform(angle, s, t));
+		gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_INT, 0);
+	}
 
 }
