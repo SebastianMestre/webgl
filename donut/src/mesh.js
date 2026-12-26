@@ -1,10 +1,12 @@
 
 class Mesh {
-	constructor(vertices, indices) {
+	constructor(vertices, normals, indices) {
 		this.vertices = vertices;
+		this.normals = normals;
 		this.indices = indices;
 
 		this.vertexBufferHandle = null;
+		this.normalBufferHandle = null;
 		this.indexBufferHandle = null;
 	}
 
@@ -12,6 +14,10 @@ class Mesh {
 		this.vertexBufferHandle = gl.createBuffer();
 		gl.bindBuffer(gl.ARRAY_BUFFER, this.vertexBufferHandle);
 		gl.bufferData(gl.ARRAY_BUFFER, this.vertices, gl.STATIC_DRAW);
+
+		this.normalBufferHandle = gl.createBuffer();
+		gl.bindBuffer(gl.ARRAY_BUFFER, this.normalBufferHandle);
+		gl.bufferData(gl.ARRAY_BUFFER, this.normals, gl.STATIC_DRAW);
 
 		this.indexBufferHandle = gl.createBuffer();
 		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBufferHandle);
@@ -21,6 +27,7 @@ class Mesh {
 	buffers() {
 		return {
 			vertex: this.vertexBufferHandle,
+			normal: this.normalBufferHandle,
 			index: this.indexBufferHandle,
 		};
 	}
@@ -29,6 +36,7 @@ class Mesh {
 function makeDonut(n, m) {
 
 	const vertices = Array(n * m).fill(null);
+	const normals = Array(n * m).fill(null);
 	const indices = Array(n * m * 2 * 3).fill(null);
 
 	function vertexId(i, j) {
@@ -50,16 +58,27 @@ function makeDonut(n, m) {
 		for (let j = 0; j < m; ++j) {
 			const phi = j / m * Math.PI * 2;
 
-			const s = 1 + 0.25 * Math.cos(phi);
-			const t = 0.25 * Math.sin(phi);
+			const s = Math.cos(phi);
+			const t = Math.sin(phi);
 
-			const p = [
+			const normal = [
 				u[0] * s + v[0] * t,
 				u[1] * s + v[1] * t,
 				u[2] * s + v[2] * t,
 			];
 
-			vertices[vertexId(i, j)] = p;
+			const s__ = 1 + 0.25 * s;
+			const t__ = 0.25 * t;
+
+			const vertex = [
+				u[0] * s__ + v[0] * t__,
+				u[1] * s__ + v[1] * t__,
+				u[2] * s__ + v[2] * t__,
+			];
+
+			const id = vertexId(i, j);
+			vertices[id] = vertex;
+			normals[id] = normals;
 		}
 	}
 
@@ -80,5 +99,6 @@ function makeDonut(n, m) {
 
 	return new Mesh(
 		new Float32Array(vertices.flat()),
+		new Float32Array(normals.flat()),
 		new Uint32Array(indices));
 }
