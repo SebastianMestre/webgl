@@ -78,7 +78,7 @@ function makeDonut(n, m) {
 
 			const id = vertexId(i, j);
 			vertices[id] = vertex;
-			normals[id] = normals;
+			normals[id] = normal;
 		}
 	}
 
