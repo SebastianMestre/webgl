@@ -94,8 +94,8 @@ vec3 gamma_decompress(vec3 c) {
 	return pow(c, vec3(2.2));
 }
 
-vec3 red = vec3(0.8, 0.2, 0.3);
-vec3 green = vec3(0.2, 0.7, 0.3);
+const vec3 red = vec3(0.8, 0.2, 0.3);
+const vec3 green = vec3(0.055, 0.11, 0.045); // already linear
 
 vec3 get_albedo() {
 	vec4 worldPos = vec4(v_position, 1);
@@ -105,8 +105,8 @@ vec3 get_albedo() {
 	float turn  = angle / twopi + 0.5 + 0.041;
 	float mask = step(0.3, mod(turn * 7.0, 1.0));
 
-	vec3 albedo = mix(red, green, mask);
-	return gamma_decompress(albedo);
+	vec3 albedo = mix(gamma_decompress(red), green, mask);
+	return albedo;
 }
 
 void main() {
@@ -118,16 +118,18 @@ void main() {
 	vec3 normalDir = v_normal;
 	vec3 lightDir = normalize(vec3(-2, 1, 4));
 
-	vec3 in_radiance = vec3(503.0);
-
 	vec3 albedo = get_albedo();
+
+	// total visible sun irradiance (~450 W/m2) times normalized "tint" color
+	vec3 sun_irradiance = vec3(450.0) * vec3(0.36, 0.34, 0.30);
+
 	float diffuse_brdf = max(0.0, dot(lightDir, normalDir)) * (1.0 / pi);
-	vec3 diffuse_radiance = in_radiance * albedo * diffuse_brdf;
+	vec3 diffuse_radiance = sun_irradiance * albedo * diffuse_brdf;
 
 	float blinn_exp = 20.0;
 	vec3 halfDir = normalize(viewDir + lightDir);
 	float glossy_brdf = (blinn_exp + 1.0) * (0.5 / pi)  * pow(max(0.0, dot(normalDir, halfDir)), blinn_exp);
-	vec3 glossy_radiance = in_radiance * glossy_brdf;
+	vec3 glossy_radiance = sun_irradiance * glossy_brdf;
 
 	float fresnel = mix(pow(1.0 - dot(viewDir, normalDir), 5.0), 1.0, 0.04);
 
@@ -262,14 +264,51 @@ vec3 tonemap(vec3 c) {
 	return hable(c);
 }
 
+// TODO: uniform
+const float aspect = 800.0 / 600.0;
+
+float kernel(vec2 d) {
+	return exp(-dot(d, d));
+}
+
+vec2 next_rot(vec2 v) {
+	const vec2 GOLDEN_ROT = vec2(-0.73736888, -0.67549029);
+	return vec2(
+		v.x * GOLDEN_ROT.x - v.y * GOLDEN_ROT.y,
+		v.x * GOLDEN_ROT.y + v.y * GOLDEN_ROT.x
+	);
+}
+
 void main() {
 
+
 	vec3 color = texture(u_colorBuffer, v_texCoord).xyz;
-	color += texture(u_colorBuffer, v_texCoord + vec2(+0.01, +0.01)).xyz * 0.02;
-	color += texture(u_colorBuffer, v_texCoord + vec2(+0.01, -0.01)).xyz * 0.02;
-	color += texture(u_colorBuffer, v_texCoord + vec2(-0.01, +0.01)).xyz * 0.02;
-	color += texture(u_colorBuffer, v_texCoord + vec2(-0.01, -0.01)).xyz * 0.02;
-	color /= vec3(1.08);
+
+	vec3 blur = vec3(0);
+
+	const int taps = 100;
+
+	float wsum = 0.0;
+	float max_mag = 0.05;
+
+	const vec2 aspect_fix = vec2(1.0, aspect);
+
+	vec2 dir = vec2(1, 0);
+	for (int i = 0; i < taps; ++i) {
+
+		float mag = sqrt(float(i+1)/float(taps));
+
+		dir = next_rot(dir);
+		vec2 s = mag * dir;
+
+		float coeff = kernel(2.0 * s);
+
+		blur += texture(u_colorBuffer, v_texCoord + max_mag * s * aspect_fix).xyz * coeff;
+		wsum += coeff;
+	}
+	blur /= wsum;
+
+	color = mix(color, blur, 0.02);
 
 	color = tonemap(color);
 	color = gamma_compress(color);
