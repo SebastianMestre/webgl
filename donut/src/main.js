@@ -14,9 +14,7 @@ if (!ext) {
 window.addEventListener("load", function() {
 	const app = setup();
 	render(app);
-	window.setInterval(() => {
-		render(app);
-	}, 100);
+	// window.setInterval(() => { render(app); }, 100);
 });
 
 // by convention
