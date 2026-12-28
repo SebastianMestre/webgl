@@ -1,0 +1,16 @@
+<html>
+<canvas id=canvas-image width=512 height=512></canvas>
+<canvas id=canvas-octo width=512 height=512></canvas>
+<canvas id=canvas-torus width=512 height=512></canvas>
+<!-- <canvas id=canvas-preview width=800 height=600></canvas> -->
+<hr>
+<input id=image type=file accept="image/*">
+
+<input id=xcenter type=range value=0.5 min=0 max=1 step=0.001>
+<input id=ycenter type=range value=0.5 min=0 max=1 step=0.001>
+<input id=xscale type=range value=1 min=0 max=1 step=0.001>
+<input id=yscale type=range value=1 min=0 max=1 step=0.001>
+
+<script src=glUtil.js></script>
+<script src=mesh.js></script>
+<script src=main.js></script>
