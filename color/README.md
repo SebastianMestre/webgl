@@ -39,6 +39,8 @@ parte de los valores representables sean oscuros.
 
 ![](img/quantized.png)
 
+![](img/gamma-rectangulos.png)
+
 Pero bueno si tomamos en cuenta eso ya esta no? O sea una terna (r,g,b)
 significa que el elemento luminico de la pantalla se va a encender con una
 intensidad obtenida de aplicar la funcion de compresion gama a cada componente.
