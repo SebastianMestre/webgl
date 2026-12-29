@@ -273,11 +273,11 @@ tenemos que hacer son:
 sin embargo todavia falta un paso importante. Un renderer tipico, devuelve un
 color?
 
+# Rendering
+
 En realidad un renderer que esta basado en principios fisicos probablemente
 devuelve tres numeritos con interpretacion fisica, de una magnitud llamada
 radiancia, que se mide en W/m^2/sr (Watt sobre metro cuadrado sobre estereoradian)
-
-# Radiometria y fotometria / colorimetria
 
 Basicamente un renderer te devuelve por cada pixel la cantidad de energia que
 tienen las ondas en cierto rango de longitud de onda, que llegan a la "camara"
@@ -301,3 +301,115 @@ de color fisico al sRGB lineal, nos queda casi casi una identidad por una
 constante. Por esta razon al final termina siendo conveniente abandonar un poco
 la correcion fisica para que nos quede exactamente un producto por una constante
 (o tomar un modelo super especifico que hace que sea cierto)
+
+# Radiometria vs fotometria vs colorimetria
+
+Si hacemos PBR tenemos que asignar un modelo fisico a que significan los tres
+numeritos que devuelve nuestro renderer.
+
+En la teoria esta bastante establecido que cada uno representa una cantidad de
+radiancia, que es basicamente una unidad de potencia (energia sobre tiempo).
+
+Integrando por el tiempo de exposicion de la camara o el ojo del observador, es
+una cantidad de energia.
+
+Pero, la energia de que?
+
+Bueno de una onda electromagnetica.
+
+Pero una onda electromagnetica tiene que tener una amplitud y una longitud de
+onda.
+
+Y nadie dijo que tiene que ser una onda pura de una sola longitud de onda.
+
+Realmente la energia puede estar distribuida entre un continuo de longitudes de
+onda, siguiendo alguna *distribucion de potencia espectral* (SPD). Esta funcion
+tiene unidades de W/nm.
+
+Al representar la radiancia espectral con solo tres valores, lo que estamos
+diciendo implicitamente es que cada uno de estos valores es un coeficiente que
+se le debe aplicar a toda la curva.
+
+Para lograr una representacion fisica, el numero se tiene que interpretar como
+la integral de esta SPD, posiblemente multiplicada por alguna funcion de
+ventana.
+
+Es estandar en un renderer multiplicar los valores RGB de una luz con los
+valores RGB del color de una superficie.
+
+Al hacer esto estamos aproximando la misma operacion pero entre el SPD de la luz
+y una funcion de absorcion espectral (i.e. dependiente de la longitud de onda)
+propia del material.
+
+O sea estamos aproximando la integral del producto de dos funciones con el
+producto de sus integrales.
+
+Esto esta mal pero no tan mal. En la practica funciona bien excepto casos
+patologicos.
+
+----
+
+resumiendo, los numeritos (r,g,b) que devuelve nuestro renderer en realidad son
+coeficientes por los que se multiplican tres SPD correspondientes a colores
+"primarios". Estas tres SPD las podemos elegir nosotros. Llamemoslas Pr, Pg, Pb.
+
+Finalmente, la interpretacion es que cada pixel tiene una SPD que es combinacion
+lineal de las tres de los colores primarios.
+
+Para convertir esto a un color que podamos mostrar en la pantalla necesitamos
+llevarlo a un espacio de color conocido.
+
+Dado un pixel podemos hacer lo siguiente:
+
+agarras la SPD (S(l) = r * Pr(l) + g * Pg(l) + b * Pb(l))
+agarras las tres funciones de color matching CIE RGB (Mr(l), Mg(l), Mb(l))
+calculas la terna (R,G,B) correspondiente al color en CIE RGB a la SPD integrando:
+
+- R = integral en [400, 700] de (Mr(l) * (r * Pr(l) + g * Pg(l) + b * Pb(l)) dl)
+- G = integral en [400, 700] de (Mg(l) * (r * Pr(l) + g * Pg(l) + b * Pb(l)) dl)
+- B = integral en [400, 700] de (Mb(l) * (r * Pr(l) + g * Pg(l) + b * Pb(l)) dl)
+
+Y la buena observacion es que podemos definir:
+
+- Crr = integral en [400, 700] de Mr(l) * Pr(l)
+- Crg = integral en [400, 700] de Mr(l) * Pg(l)
+- Crb = integral en [400, 700] de Mr(l) * Pb(l)
+- Cgr = integral en [400, 700] de Mg(l) * Pr(l)
+- Cgg = integral en [400, 700] de Mg(l) * Pg(l)
+- Cgb = integral en [400, 700] de Mg(l) * Pb(l)
+- Cbr = integral en [400, 700] de Mb(l) * Pr(l)
+- Cbg = integral en [400, 700] de Mb(l) * Pg(l)
+- Cbb = integral en [400, 700] de Mb(l) * Pb(l)
+
+Y por linealidad de la integral:
+
+- R = Crr * r + Crg * g + Crb * b
+- G = Cgr * r + Cgg * g + Cgb * b
+- B = Cbr * r + Cbg * g + Cbb * b
+
+O sea, a cada pixel se le aplica una transformacion lineal y listo :o
+
+Tipo literalmente precalculas esas nueve integrales numericamente un jueves
+cualquiera a la tarde, te guardas los 9 numeritos en un archivo y despues usas
+los numeritos cuando quieras.
+
+---
+
+El siguiente paso en tu renderizado seria convertir a un espacio que acepte tu
+monitor o formato de archivo en el que guardas el resultado. O sea, a sRGB.
+
+Una vez que ya tenes tus colores en CIE RGB, pasar a sRGB lineal (tambien
+conocido como Rec.709) es otra transformacion lineal.
+
+Como las transformaciones lineales se pueden guardar en matrices y la
+composicion te da otra transformacion lineal, probablemente te conviene guardar
+directo la transformacion de tu espacio falopa rgb casero a sRGB.
+
+Es mas, el truco maestro en realidad es definir tu modelo fisico (en particular
+las funciones Pr, Pg, Pb), tal que la transformacion a sRGB sea la identidad.
+
+Hay literalmente infinitas maneras de construir definiciones de (Pr, Pg, Pb) con
+esta propiedad. Pero realmente no hace falta porque total no se usan para hacer
+las cuentas. O sea, literalmente en ningun momento del proceso de renderizado
+necesitas usar las funciones estas. Asique podes dejarlo abstracto tipo "sean
+Pr, Pg, Pb tales que la transformacion a sRGB es la identidad" y punto.
