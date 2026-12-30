@@ -564,18 +564,5 @@ function matmul4x4(a, b) {
 			c[i * 4 + j] = x;
 		}
 	}
-}
-
-function matmul4x4(a, b) {
-	const c = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-	for (let i = 0; i < 4; ++i) {
-		for (let j = 0; j < 4; ++j) {
-			let x = 0;
-			for (let k = 0; k < 4; ++k) {
-				x += a[i * 4 + k] * b[k * 4 + j];
-			}
-			c[i * 4 + j] = x;
-		}
-	}
 	return c;
 }
