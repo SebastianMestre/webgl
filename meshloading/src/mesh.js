@@ -116,5 +116,82 @@ function makeDonut(n, m) {
 		new Uint32Array(indices));
 }
 
-function loadGltf(file, files) {
+function loadGltf(gltfFile, files, callback) {
+	console.log("loadGltf");
+	console.log(files);
+
+	const gltfFileReader = new FileReader();
+	gltfFileReader.onload = step2;
+	gltfFileReader.readAsText(gltfFile);
+	function step2(evt) {
+		const gltfText = evt.target.result;
+		console.log(gltfText);
+
+		const gltfJson = JSON.parse(gltfText);
+		const binFileUri = gltfJson.buffers[0].uri;
+		const binFile = Array.from(files).find(x => x.name == binFileUri);
+
+		const binFileReader = new FileReader();
+		binFileReader.onload = step3;
+		binFileReader.readAsArrayBuffer(binFile);
+		function step3(evt) {
+			const binBuffer = evt.target.result;
+			console.log(binBuffer);
+
+			const mesh = gltfJson.meshes[0];
+			const primitive = mesh.primitives[0];
+			const attributes = primitive.attributes;
+
+			const positionAccessorId = attributes.POSITION;
+			const normalAccessorId = attributes.NORMAL;
+			const indexAccessorId = primitive.indices;
+
+			const positionAccessor = gltfJson.accessors[positionAccessorId];
+			const normalAccessor = gltfJson.accessors[normalAccessorId];
+			const indexAccessor = gltfJson.accessors[indexAccessorId];
+
+			const positionBufferViewId = positionAccessor.bufferView;
+			const normalBufferViewId = normalAccessor.bufferView;
+			const indexBufferViewId = indexAccessor.bufferView;
+
+			const positionBufferView = gltfJson.bufferViews[positionBufferViewId];
+			const normalBufferView = gltfJson.bufferViews[normalBufferViewId];
+			const indexBufferView = gltfJson.bufferViews[indexBufferViewId];
+
+			const positionLength = positionBufferView.byteLength;
+			const positionOffset = positionBufferView.byteOffset;
+			const normalLength = normalBufferView.byteLength;
+			const normalOffset = normalBufferView.byteOffset;
+			const indexLength = indexBufferView.byteLength;
+			const indexOffset = indexBufferView.byteOffset;
+
+			const positionBuffer = binBuffer.slice(positionOffset, positionOffset + positionLength);
+			const normalBuffer = binBuffer.slice(normalOffset, normalOffset + normalLength);
+			const indexBuffer = binBuffer.slice(indexOffset, indexOffset + indexLength);
+
+			const meshObject = new Mesh(
+				new Float32Array(positionBuffer),
+				new Float32Array(normalBuffer),
+				makeIndexArray(indexBuffer, indexAccessor.componentType));
+
+			callback(meshObject);
+		}
+	}
+
+	function makeIndexArray(buffer, componentType) {
+		let src;
+		if (componentType === 5125) {        // UNSIGNED_INT
+			return new Uint32Array(buffer);
+		} else if (componentType === 5123) { // UNSIGNED_SHORT
+			src = new Uint16Array(buffer);
+		} else if (componentType === 5121) { // UNSIGNED_BYTE
+			src = new Uint8Array(buffer);
+		} else {
+			throw new Error("unsupported index componentType: " + componentType);
+		}
+	
+		const dst = new Uint32Array(src.length);
+		dst.set(src);
+		return dst;
+	}
 }
