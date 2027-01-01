@@ -73,16 +73,53 @@ precision highp float;
 in vec3 v_position;
 in vec3 v_normal;
 
+uniform vec3 u_camera_position;
+
 out vec4 o_fragColor;
 
+float schlick(vec3 l, vec3 n, float f0) {
+	float d = max(0.0, dot(l, n));
+	float d2 = d * d;
+	return mix(1.0 - d2 * d2 * d, 1.0, f0);
+}
+
+vec3 brdf(vec3 n, vec3 v, vec3 l) {
+	vec3 h = normalize(v + l);
+	float f = schlick(l, h, 0.04);
+
+	const vec3 albedo = vec3(0.8, 0.7, 0.6);
+	const float pi = 3.1415926;
+	vec3 diffuse_brdf = albedo / pi;
+
+	float blinn_n = 53.0;
+	float normalization = (blinn_n + 8.0) * (1.0 / (8.0 * pi));
+	vec3 reflection_brdf = vec3(pow(max(0.0, dot(n, h)), blinn_n) * normalization) / max(0.00001, dot(n, l));
+
+	return mix(reflection_brdf, diffuse_brdf, f);
+}
+
 vec3 tonemap(vec3 c) {
-	c *= 5.0;
-	return c / (c + vec3(1));
+	float exposure = 0.3;
+	c *= exposure;
+	return pow(c / (c + vec3(1)), vec3(2.2));
+}
+
+vec3 gamma(vec3 c) {
+	return pow(c, vec3(1.0 / 2.2));
 }
 
 void main() {
-	vec3 color = (v_normal + vec3(1)) * 0.5;
-	color = pow(color, vec3(1.0 / 2.2));
+	vec3 l = normalize(vec3(0.2, -0.5, 2));
+	vec3 n = normalize(v_normal);
+	vec3 v = normalize(u_camera_position - v_position);
+
+	vec3 irradiance = vec3(200, 140, 60);
+	vec3 reflectance = brdf(n, v, l);
+	vec3 radiance = irradiance * reflectance * max(0.0, dot(n, l));
+
+	vec3 color = radiance;
+	color = tonemap(color);
+	color = gamma(color);
 	o_fragColor = vec4(color, 1);
 }
 		`;
@@ -116,14 +153,17 @@ function render(app) {
 			gl.useProgram(program);
 			gl.bindVertexArray(mainMesh.vao);
 
+			const cameraPosition = [1, -4, 2];
 			const worldToClip = makeWorldToClip(
-				[0, -2, 2],
-				[0, 2, -2], // minus position, simply looking at origin
+				cameraPosition,
+				[-cameraPosition[0], -cameraPosition[1], -cameraPosition[2]], // minus position, simply looking at origin
 				60 * (Math.PI / 180),
 				gl.canvas.width / gl.canvas.height,
 				0.1, 10);
 
+			gl.uniform3fv(gl.getUniformLocation(program, "u_camera_position"), cameraPosition);
 			gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_world2clip"), true, worldToClip);
+
 			gl.drawElements(gl.TRIANGLES, mainMesh.indices.length, gl.UNSIGNED_INT, 0);
 		}
 
