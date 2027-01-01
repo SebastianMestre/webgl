@@ -46,17 +46,24 @@ function setup() {
 layout(location = 0) in vec3 a_position;
 layout(location = 1) in vec3 a_normal;
 
+uniform mat4 u_world2clip;
+
 out vec3 v_position;
 out vec3 v_normal;
 
 void main() {
-	v_position = a_position;
-	v_normal = a_normal;
+	// let world coords = object coords for now
 
-	// for now just make it small so it fits in clip space
-	vec3 p = a_position;
-	p *= 0.5;
-	gl_Position = vec4(p.x, p.z, p.y, p.z + 2.);
+	vec3 object_position = a_position;
+	vec3 object_normal = a_normal;
+
+	vec3 world_position = object_position;
+	vec3 world_normal = object_normal;
+
+	v_position = world_position;
+	v_normal = world_normal;
+
+	gl_Position = u_world2clip * vec4(world_position, 1);
 }
 		`;
 
@@ -103,9 +110,20 @@ function render(app) {
 		const mainMesh = ctx.meshes.main;
 
 		if (mainMesh) {
+			const program = ctx.programs.main;
+
 			gl.enable(gl.DEPTH_TEST);
-			gl.useProgram(ctx.programs.main);
+			gl.useProgram(program);
 			gl.bindVertexArray(mainMesh.vao);
+
+			const worldToClip = makeWorldToClip(
+				[0, -2, 2],
+				[0, 2, -2], // minus position, simply looking at origin
+				60 * (Math.PI / 180),
+				gl.canvas.width / gl.canvas.height,
+				0.1, 10);
+
+			gl.uniformMatrix4fv(gl.getUniformLocation(program, "u_world2clip"), true, worldToClip);
 			gl.drawElements(gl.TRIANGLES, mainMesh.indices.length, gl.UNSIGNED_INT, 0);
 		}
 
@@ -117,12 +135,9 @@ function render(app) {
 }
 
 function updateFiles(app) {
-	console.log("updateFiles");
 	const files = app.fileIo.data;
-	console.log(files);
 	const gltf = Array.from(files).find(x => x.name.endsWith(".gltf"));
 	loadGltf(gltf, files, mesh => {
-		console.log("GL:", app.rendering.gl);
 		mesh.upload(app.rendering.gl);
 		app.rendering.meshes.main = mesh;
 	});

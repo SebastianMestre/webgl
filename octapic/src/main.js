@@ -190,7 +190,6 @@ void main() {
 		0, 0, -near - near * (far + near) / (far - near), 0
 	);
 
-
 	vec4 objectPos = vec4(a_position, 1);
 	vec4 worldPos = object2World * objectPos;
 	vec4 cameraPos = world2Camera * worldPos;
@@ -232,7 +231,7 @@ void main() {
 	vec3 cameraWorldPos = vec3(+2, -3, 5);
 
 	vec3 v = normalize(cameraWorldPos - v_position);
-	vec3 n = v_normal;
+	vec3 n = normalize(v_normal);
 	vec3 r = reflect(-v, n);
 
 	vec3 color = texture(u_octomap, Encode(r)).xyz;
@@ -349,7 +348,7 @@ vec2 Encode(vec3 n) {
 	n.xy = n.xy * 0.5 + 0.5;
 	return n.xy;
 }
-	
+
 vec3 Decode(vec2 f) {
 	f = f * 2.0 - 1.0;
 	
@@ -367,7 +366,6 @@ vec3 sample_ball(vec2 uv) {
 	uv += u_center;
 	return texture(u_image, vec2(uv.x, 1.0 - uv.y)).xyz;
 }
-
 
 vec3 compress(vec3 c) {
 	return pow(c.xyz, vec3(1.0 / 2.2));
